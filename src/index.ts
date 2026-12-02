@@ -13,10 +13,10 @@ import {
   updateBoard, deleteBoard, canAccessBoard, canSubmitToBoard, isSubmissionOpen, boardPublicView,
   normalizeDeadline, todayInJakarta,
 } from "./boards";
-import { listCards, createCard, updateCard, moveCard, deleteCard, getCard } from "./cards";
+import { listCards, createCard, updateCard, moveCard, deleteCard, getCard, getCardByMediaUrl } from "./cards";
 import { listComments, countComments, createComment } from "./comments";
 import { listSections, createSection, updateSection, moveSection, deleteSection, getSection } from "./sections";
-import { saveUpload } from "./uploads";
+import { saveUpload, contentTypeForExt, isInlineExt } from "./uploads";
 import { checkWsAccess, joinRoom, leaveRoom, handleWsMessage, broadcast } from "./ws";
 
 const PORT = Number(process.env.PORT || 3100);
@@ -357,7 +357,7 @@ app.post("/api/upload", async (c) => {
   if (!(file instanceof File)) return c.json({ ok: false, error: "Tidak ada file." }, 400);
   const result = await saveUpload(file);
   if (!result.ok) return c.json({ ok: false, error: result.error }, 400);
-  return c.json({ ok: true, url: result.url });
+  return c.json({ ok: true, url: result.url, file_name: result.file_name, file_size: result.file_size, file_type: result.file_type });
 });
 
 // ---------- halaman & file statis ----------
@@ -368,7 +368,27 @@ app.get("/uploads/:name", async (c) => {
   const name = c.req.param("name").replace(/[^a-zA-Z0-9._-]/g, "");
   const file = Bun.file(join(import.meta.dir, "..", "uploads", name));
   if (!(await file.exists())) return c.notFound();
-  return new Response(file);
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
+  const headers: Record<string, string> = {
+    "Content-Type": contentTypeForExt(ext),
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (isInlineExt(ext)) {
+    // Gambar & PDF: dibuka langsung di tab browser (pratinjau).
+    headers["Content-Disposition"] = "inline";
+  } else {
+    // Word & lainnya: diunduh dengan nama asli file (bukan nama UUID di disk).
+    const card = getCardByMediaUrl("/uploads/" + name);
+    const original = (card?.file_name || "").trim();
+    if (original) {
+      const ascii = original.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+      headers["Content-Disposition"] =
+        `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(original)}`;
+    } else {
+      headers["Content-Disposition"] = "attachment";
+    }
+  }
+  return new Response(file, { headers });
 });
 // SPA: / dan /b/<token> -> index.html
 app.get("/", (c) => servePublicFile("index.html", "text/html; charset=utf-8"));

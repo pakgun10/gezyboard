@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS cards (
   body TEXT DEFAULT '',
   media_url TEXT DEFAULT '',
   link_url TEXT DEFAULT '',
+  file_name TEXT DEFAULT '',
+  file_size INTEGER,
+  file_type TEXT DEFAULT '',
   color TEXT DEFAULT 'yellow',
   position INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
@@ -92,6 +95,17 @@ if (!boardCols.some((c) => c.name === "submission_deadline")) {
   db.exec("ALTER TABLE boards ADD COLUMN submission_deadline TEXT");
 }
 
+// Migrasi kartu file: kolom file_name/file_size/file_type (NULL = kartu lama / bukan file).
+if (!cardCols.some((c) => c.name === "file_name")) {
+  db.exec("ALTER TABLE cards ADD COLUMN file_name TEXT DEFAULT ''");
+}
+if (!cardCols.some((c) => c.name === "file_size")) {
+  db.exec("ALTER TABLE cards ADD COLUMN file_size INTEGER");
+}
+if (!cardCols.some((c) => c.name === "file_type")) {
+  db.exec("ALTER TABLE cards ADD COLUMN file_type TEXT DEFAULT ''");
+}
+
 export interface User { id: number; username: string; password_hash: string; created_at: string }
 export interface Board {
   id: number; owner_id: number; title: string; description: string;
@@ -101,6 +115,7 @@ export interface Board {
 export interface Card {
   id: number; board_id: number; author_name: string; kind: string;
   title: string; body: string; media_url: string; link_url: string;
+  file_name: string; file_size: number | null; file_type: string;
   color: string; position: number; section_id: number | null;
   created_at: string; updated_at: string; comments_count?: number;
 }

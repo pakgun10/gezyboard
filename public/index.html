@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GezyBoard — Papan Kolaboratif</title>
-<link rel="stylesheet" href="/style.css?v=1299dd3">
+<link rel="stylesheet" href="/style.css?v=file-upload-1">
 </head>
 <body>
 
@@ -112,6 +112,7 @@
       <button data-kind="text" class="sel">📝 Teks</button>
       <button data-kind="image">🖼️ Gambar</button>
       <button data-kind="link">🔗 Tautan</button>
+      <button data-kind="file">📄 File</button>
     </div>
     <div class="field">
       <label for="cardTitle">Judul (opsional)</label>
@@ -122,9 +123,16 @@
       <textarea id="cardBody" rows="4" maxlength="5000" placeholder="Tulis idemu di sini…"></textarea>
     </div>
     <div class="field" id="imageField" style="display:none">
-      <label for="cardImage">Unggah gambar (maks 5 MB)</label>
+      <label for="cardImage">Unggah gambar (maks 10 MB)</label>
       <input id="cardImage" type="file" accept="image/*">
+      <div class="hint">Bisa juga tempel foto dengan Ctrl+V / Cmd+V saat jendela ini terbuka. 📋</div>
       <img class="preview-img" id="imagePreview" style="display:none">
+    </div>
+    <div class="field" id="fileField" style="display:none">
+      <label for="cardFile">Unggah file PDF / Word (maks 10 MB)</label>
+      <input id="cardFile" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <div class="hint">PDF bisa dilihat langsung di papan; Word (.doc/.docx) diunduh. 📄</div>
+      <div class="file-preview" id="filePreview" style="display:none"></div>
     </div>
     <div class="field" id="linkField" style="display:none">
       <label for="cardLink">URL tautan</label>
@@ -177,6 +185,6 @@
 
 <button class="fab" id="fabPost" style="display:none">＋ Post</button>
 
-<script src="/app.js?v=1299dd3"></script>
+<script src="/app.js?v=file-upload-1"></script>
 </body>
 </html>

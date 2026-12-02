@@ -16,6 +16,7 @@ const state = {
   modalKind: "text",
   modalColor: "yellow",
   uploadedUrl: "",
+  uploadedFile: null, // {name, size, type} dari /api/upload — untuk kartu file
   commentCardId: null,
 };
 
@@ -282,12 +283,48 @@ function authorName() {
   return ($("nameInput").value || "").trim() || "Anonim";
 }
 
+function formatFileSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n % 1024 === 0 ? 0 : 1) + " KB";
+  return (n / (1024 * 1024)).toFixed(n % (1024 * 1024) === 0 ? 0 : 1) + " MB";
+}
+
+function isPdfCard(c) {
+  const t = String(c.file_type || "").toLowerCase();
+  const name = String(c.file_name || "").toLowerCase();
+  return t === "application/pdf" || name.endsWith(".pdf");
+}
+
+// Blok tampilan kartu file — dipakai layout wall DAN shelf.
+function fileCardHtml(c) {
+  if (c.kind !== "file" || !c.media_url) return "";
+  const name = c.file_name || "File";
+  const size = formatFileSize(c.file_size);
+  const icon = isPdfCard(c) ? "📕" : "📄";
+  const label = isPdfCard(c) ? "PDF" : "Word";
+  let html = '<div class="file-card"><span class="file-icon">' + icon + "</span>" +
+    '<div class="file-info"><div class="file-name">' + esc(name) + "</div>" +
+    '<div class="file-size">' + esc(label) + (size ? " · " + esc(size) : "") + "</div></div>" +
+    '<div class="file-actions">';
+  if (isPdfCard(c)) {
+    html += '<a class="file-btn" href="' + esc(c.media_url) + '" target="_blank" rel="noopener">👁️ Lihat</a>';
+  }
+  html += '<a class="file-btn" href="' + esc(c.media_url) + '" download="' + esc(name) + '">⬇️ Unduh</a>' +
+    "</div></div>";
+  return html;
+}
+
 /* ---------- render kartu ---------- */
 function cardHtml(c) {
   let inner = "";
   if (c.title) inner += "<h4>" + esc(c.title) + "</h4>";
   if (c.kind === "image" && c.media_url) {
     inner += '<img src="' + esc(c.media_url) + '" alt="gambar" loading="lazy">';
+  }
+  if (c.kind === "file") {
+    inner += fileCardHtml(c);
   }
   if (c.kind === "link" && c.link_url) {
     inner += '<div>🔗 <a class="link-card" href="' + esc(c.link_url) + '" target="_blank" rel="noopener">' +
@@ -454,6 +491,9 @@ function shelfCardHtml(c) {
   if (c.title) inner += "<h3>" + esc(c.title) + "</h3>";
   if (c.kind === "image" && c.media_url) {
     inner += '<img src="' + esc(c.media_url) + '" alt="gambar" loading="lazy">';
+  }
+  if (c.kind === "file") {
+    inner += fileCardHtml(c);
   }
   if (c.kind === "link" && c.link_url) {
     inner += '<div>🔗 <a class="link-card" href="' + esc(c.link_url) + '" target="_blank" rel="noopener">' +
@@ -696,12 +736,24 @@ function openCardModal(existing, presetSectionId) {
   state.modalKind = existing ? existing.kind : "text";
   state.modalColor = existing ? existing.color : "yellow";
   state.uploadedUrl = existing ? existing.media_url : "";
+  state.uploadedFile = (existing && existing.kind === "file")
+    ? { name: existing.file_name || "File", size: existing.file_size, type: existing.file_type || "" }
+    : null;
   $("cardModalTitle").textContent = existing ? "✏️ Ubah kartu" : "✨ Kartu baru";
   $("cardTitle").value = existing ? existing.title : "";
   $("cardBody").value = existing ? existing.body : "";
   $("cardLink").value = existing ? existing.link_url : "";
   $("cardImage").value = "";
   $("imagePreview").style.display = "none";
+  $("cardFile").value = "";
+  const fp = $("filePreview");
+  if (state.uploadedFile) {
+    fp.innerHTML = esc(state.uploadedFile.name) + (formatFileSize(state.uploadedFile.size) ? " · " + esc(formatFileSize(state.uploadedFile.size)) : "");
+    fp.style.display = "";
+  } else {
+    fp.style.display = "none";
+    fp.innerHTML = "";
+  }
   $("cardError").textContent = "";
   // Pilihan bagian hanya relevan di mode shelf.
   const shelfMode = state.board && state.board.layout === "shelf";
@@ -807,6 +859,7 @@ function syncModalKind() {
   }
   $("bodyField").style.display = state.modalKind === "text" ? "" : "none";
   $("imageField").style.display = state.modalKind === "image" ? "" : "none";
+  $("fileField").style.display = state.modalKind === "file" ? "" : "none";
   $("linkField").style.display = state.modalKind === "link" ? "" : "none";
 }
 function syncModalColor() {
@@ -822,6 +875,9 @@ async function saveCard() {
     body: $("cardBody").value.trim(),
     media_url: state.uploadedUrl,
     link_url: $("cardLink").value.trim(),
+    file_name: state.uploadedFile ? state.uploadedFile.name : "",
+    file_size: state.uploadedFile ? state.uploadedFile.size : null,
+    file_type: state.uploadedFile ? state.uploadedFile.type : "",
     color: state.modalColor,
     author_name: authorName(),
   };
@@ -831,6 +887,10 @@ async function saveCard() {
   }
   if (state.modalKind === "image" && !data.media_url) {
     $("cardError").textContent = "Pilih dan unggah gambar dulu ya. 🖼️";
+    return;
+  }
+  if (state.modalKind === "file" && !data.media_url) {
+    $("cardError").textContent = "Pilih dan unggah file PDF/Word dulu ya. 📄";
     return;
   }
   if (state.modalKind === "link" && !data.link_url) {
@@ -844,6 +904,59 @@ async function saveCard() {
   if (state.editingId) wsSend("card.update", Object.assign({ id: state.editingId }, data));
   else wsSend("card.add", data);
   closeCardModal();
+}
+
+/* ---------- unggah file (gambar / PDF / Word) + tempel dari clipboard ---------- */
+// Satu jalur unggah untuk pilih file maupun paste: POST /api/upload yang sama.
+async function uploadPickedFile(file) {
+  if (!file) return false;
+  $("cardError").textContent = "Mengunggah… ⏳";
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    const res = await fetch("/api/upload?board=" + state.board.id + "&token=" + state.board.share_token, {
+      method: "POST", body: form,
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+    state.uploadedUrl = data.url;
+    const type = String(data.file_type || file.type || "");
+    if (type.startsWith("image/")) {
+      state.modalKind = "image";
+      state.uploadedFile = null;
+      $("imagePreview").src = data.url;
+      $("imagePreview").style.display = "";
+      $("filePreview").style.display = "none";
+    } else {
+      state.modalKind = "file";
+      state.uploadedFile = { name: data.file_name || file.name, size: data.file_size, type };
+      const fp = $("filePreview");
+      fp.innerHTML = esc(state.uploadedFile.name) +
+        (formatFileSize(state.uploadedFile.size) ? " · " + esc(formatFileSize(state.uploadedFile.size)) : "");
+      fp.style.display = "";
+      $("imagePreview").style.display = "none";
+    }
+    syncModalKind();
+    $("cardError").textContent = "";
+    return true;
+  } catch (err) {
+    $("cardError").textContent = err.message;
+    return false;
+  }
+}
+
+// Tempel (Ctrl+V/Cmd+V) saat modal kartu terbuka: hanya bila clipboard berisi FILE.
+// Teks biasa dibiarkan masuk ke kolom seperti biasa (tidak dicegat).
+function handleCardPaste(e) {
+  if (!$("cardModal").classList.contains("open")) return;
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  let file = null;
+  for (const item of items) {
+    if (item.kind === "file") { file = item.getAsFile(); break; }
+  }
+  if (!file) return; // bukan file -> biarkan perilaku paste normal (teks)
+  e.preventDefault();
+  uploadPickedFile(file);
 }
 
 /* ---------- wiring ---------- */
@@ -905,23 +1018,13 @@ document.addEventListener("DOMContentLoaded", () => {
     b.onclick = () => { state.modalColor = b.dataset.color; syncModalColor(); };
   }
   $("cardImage").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    $("cardError").textContent = "Mengunggah… ⏳";
-    const form = new FormData();
-    form.append("file", file);
-    try {
-      const res = await fetch("/api/upload?board=" + state.board.id + "&token=" + state.board.share_token, {
-        method: "POST", body: form,
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error);
-      state.uploadedUrl = data.url;
-      $("imagePreview").src = data.url;
-      $("imagePreview").style.display = "";
-      $("cardError").textContent = "";
-    } catch (err) { $("cardError").textContent = err.message; }
+    await uploadPickedFile(e.target.files[0]);
   });
+  $("cardFile").addEventListener("change", async (e) => {
+    await uploadPickedFile(e.target.files[0]);
+  });
+  // Tempel foto/file dari clipboard saat modal kartu terbuka.
+  document.addEventListener("paste", handleCardPaste);
 
   $("copyLinkBtn").onclick = () => copyText(location.origin + "/b/" + state.board.share_token);
 

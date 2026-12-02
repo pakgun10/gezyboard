@@ -26,7 +26,10 @@ Salin `data/gezyboard.db` (beserta `data/gezyboard.db-wal` bila ada) secara berk
 
 ## Batas Fase 1
 
-Upload gambar maks 5 MB (JPG/PNG/GIF/WebP/SVG). Siapa pun pemegang tautan bisa
-tambah/pindah/ubah/hapus kartu (moderasi menyusul di Fase 3).
+Upload maks 10 MB per file: gambar (JPG/PNG/GIF/WebP/SVG), PDF, dan Word
+(.doc/.docx). Foto juga bisa ditempel langsung (Ctrl+V/Cmd+V) saat jendela
+kartu terbuka. PDF bisa dilihat langsung di papan; Word diunduh dengan nama
+asli file. Siapa pun pemegang tautan bisa tambah/pindah/ubah/hapus kartu
+(moderasi menyusul di Fase 3).
 
 © 2026 GezyTech App · Dikembangkan oleh PakGun · Dilarang menyalin/menduplikat kode tanpa izin tertulis.
