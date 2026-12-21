@@ -364,6 +364,7 @@ app.post("/api/upload", async (c) => {
 
 app.get("/app.js", (c) => servePublicFile("app.js", "text/javascript; charset=utf-8"));
 app.get("/style.css", (c) => servePublicFile("style.css", "text/css; charset=utf-8"));
+app.get("/favicon.svg", (c) => servePublicFile("favicon.svg", "image/svg+xml"));
 app.get("/uploads/:name", async (c) => {
   const name = c.req.param("name").replace(/[^a-zA-Z0-9._-]/g, "");
   const file = Bun.file(join(import.meta.dir, "..", "uploads", name));
